@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kader — Owner</title>
+<style>
+  :root{--ink:#0d1b16;--paper:#f6f6f1;--line:#e4e2d8;--green:#0f6b46;--red:#b3261e;--amber:#b8860b}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0f2e26;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:var(--ink)}
+  .wrap{max-width:1060px;margin:0 auto;padding:26px 18px 60px}
+  .card{background:#fff;border-radius:16px;padding:20px 22px;margin-bottom:16px;box-shadow:0 14px 40px rgba(0,0,0,.18)}
+  h1{color:#fff;font-size:22px;margin:0 0 18px;font-weight:700}
+  h2{font-size:17px;margin:0 0 10px}
+  .sub{color:#6b6b62;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#8a8a80;padding:8px 6px;border-bottom:1px solid var(--line)}
+  td{padding:10px 6px;border-bottom:1px solid #f0efe8;vertical-align:top}
+  a{color:var(--green)}
+  .inp{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin-bottom:10px;font-family:inherit}
+  .btn{padding:11px 16px;border:0;border-radius:10px;background:var(--green);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600}
+  .ok{background:#e5f4ec;color:#0f6b46}.warn{background:#fdf3dc;color:#8a6a06}.bad{background:#fbe6e4;color:var(--red)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  pre{white-space:pre-wrap;background:#f7f7f4;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+  .err{color:var(--red);font-size:14px;margin-top:8px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kader — Owner panel</h1>
+
+  <div class="card" id="setup">
+    <h2>Connect</h2>
+    <div class="sub">The address of your Kader control service, then your password. Both stay on this device.</div>
+    <input class="inp" id="api" placeholder="https://your-host/ctl/your-segment" style="margin-top:10px">
+    <input class="inp" id="pw" type="password" placeholder="Owner password">
+    <button class="btn" id="go">Sign in</button>
+    <div class="err hide" id="setupErr"></div>
+  </div>
+
+  <div id="main" class="hide">
+    <div class="card">
+      <h2>Customers</h2>
+      <div class="sub" id="latest"></div>
+      <table><thead><tr><th>Customer</th><th>Version</th><th>Last reported</th><th>Status</th><th>Why it stopped</th><th>Pending</th></tr></thead>
+      <tbody id="rows"></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>Add a company</h2>
+      <div class="sub">Creates that company's own copy: its own identity, its own link, and a code its copy reads once.</div>
+      <input class="inp" id="newName" placeholder="Company name, e.g. النور للأثاث" style="margin-top:10px">
+      <button class="btn" id="add">Add the company</button>
+      <div class="err hide" id="addErr"></div>
+      <div id="newBox" class="hide">
+        <div class="sub" id="newWho" style="margin-top:12px"></div>
+        <pre id="newCode"></pre>
+        <div class="row">
+          <button class="btn ghost" id="dlCode">Download install-code.txt</button>
+          <a class="btn ghost" id="newLink" target="_blank">Open the company's link</a>
+        </div>
+        <div class="sub">Give this to that company's copy once. It reports in under this name from then on, and the code disappears from here.</div>
+      </div>
+    </div>
+
+    <div class="card hide" id="detailCard">
+      <h2 id="dName"></h2>
+      <div class="sub" id="dId"></div>
+      <table>
+        <tr><th>Version</th><td id="dVer"></td></tr>
+        <tr><th>Status</th><td id="dStatus"></td></tr>
+        <tr><th>Last seen</th><td id="dSeen"></td></tr>
+        <tr><th>Stable link</th><td id="dLink"></td></tr>
+        <tr><th>Why it stopped</th><td id="dWhy" class="sub"></td></tr>
+      </table>
+      <div class="row">
+        <button class="btn" id="dUpdate">Update</button>
+        <button class="btn ghost" id="dLogs">Pull the log</button>
+        <button class="btn ghost" id="dRestart">Restart</button>
+        <button class="btn ghost" id="dClose">Close</button>
+      </div>
+      <div class="sub" id="dOut"></div>
+      <div id="dCodeBox" class="hide">
+        <div class="sub" style="margin-top:10px">This company's copy has not reported yet. Its code:</div>
+        <pre id="dCode"></pre>
+      </div>
+      <table style="margin-top:14px"><thead><tr><th>#</th><th>Kind</th><th>Status</th><th>Time</th><th>Result</th></tr></thead><tbody id="dCmds"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var API = localStorage.getItem('kader.api') || '';
+  var TOKEN = sessionStorage.getItem('kader.token') || '';
+  var $ = function (id) { return document.getElementById(id); };
+  function show(el, on) { el.classList.toggle('hide', !on); }
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function ago(iso) {
+    if (!iso) return 'never';
+    var s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 90) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min';
+    if (s < 86400) return Math.floor(s / 3600) + ' h';
+    return Math.floor(s / 86400) + ' d';
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
+    if (TOKEN) opts.headers.authorization = 'Bearer ' + TOKEN;
+    return fetch(API + path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+
+  function signIn() {
+    API = $('api').value.trim().replace(/\/+$/, '');
+    var pw = $('pw').value;
+    $('setupErr').classList.add('hide');
+    api('/admin/api/login', { method: 'POST', body: JSON.stringify({ password: pw }) })
+      .then(function (j) {
+        TOKEN = j.token;
+        localStorage.setItem('kader.api', API);
+        sessionStorage.setItem('kader.token', TOKEN);
+        show($('setup'), false); show($('main'), true);
+        load();
+      })
+      .catch(function (e) { $('setupErr').textContent = e.message; show($('setupErr'), true); });
+  }
+
+  function load() {
+    api('/admin/api/customers').then(function (j) {
+      $('latest').innerHTML = 'Latest published version: <b>' + esc(j.latest || 'none') + '</b>';
+      $('rows').innerHTML = j.customers.length ? j.customers.map(function (c) {
+        var cls = c.online ? 'ok' : (c.lastSeen ? 'warn' : 'bad');
+        return '<tr><td><a href="#" data-id="' + esc(c.id) + '">' + esc(c.name || 'no name') + '</a><div class="sub">' + esc(c.id) + '</div></td>' +
+          '<td>' + esc(c.version || '-') + '</td><td>' + esc(ago(c.lastSeen)) + '</td>' +
+          '<td><span class="chip ' + cls + '">' + (c.online ? 'online' : (c.lastSeen ? 'quiet' : 'never')) + '</span></td>' +
+          '<td class="sub">' + esc(c.why || '-') + '</td><td>' + (c.queued ? '<b>' + c.queued + '</b>' : '0') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="sub">No copies registered yet</td></tr>';
+      Array.prototype.forEach.call(document.querySelectorAll('#rows a[data-id]'), function (a) {
+        a.addEventListener('click', function (e) { e.preventDefault(); open(a.getAttribute('data-id')); });
+      });
+    }).catch(function (e) { alert('Could not load: ' + e.message); });
+  }
+
+  function open(id) {
+    api('/admin/api/customer/' + encodeURIComponent(id)).then(function (j) {
+      var c = j.customer;
+      show($('detailCard'), true);
+      $('dName').textContent = c.name || 'no name';
+      $('dId').textContent = c.id;
+      $('dVer').textContent = c.version || '-';
+      $('dStatus').innerHTML = '<span class="chip ' + (c.online ? 'ok' : 'warn') + '">' + (c.online ? 'online' : 'quiet') + '</span>';
+      $('dSeen').textContent = ago(c.lastSeen);
+      $('dLink').innerHTML = c.link ? '<a href="' + esc(c.link) + '" target="_blank">' + esc(c.link) + '</a>' : '-';
+      $('dWhy').textContent = c.why || 'It has not reported a reason.';
+      show($('dCodeBox'), !!j.code);
+      if (j.code) $('dCode').textContent = j.code.id + '\n' + j.code.secret;
+      $('dCmds').innerHTML = j.commands.length ? j.commands.map(function (x) {
+        return '<tr><td>#' + x.id + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.status) + '</td><td class="sub">' + esc((x.created_at || '').slice(0, 16).replace('T', ' ')) + '</td><td class="sub">' + esc((x.result || '').slice(0, 160)) + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="sub">No commands</td></tr>';
+      $('dUpdate').onclick = function () { command(id, 'update'); };
+      $('dLogs').onclick = function () { command(id, 'logs'); };
+      $('dRestart').onclick = function () { command(id, 'restart'); };
+      $('dClose').onclick = function () { show($('detailCard'), false); };
+      window.scrollTo({ top: $('detailCard').offsetTop - 20, behavior: 'smooth' });
+    }).catch(function (e) { alert('Could not open: ' + e.message); });
+  }
+
+  function command(id, kind) {
+    $('dOut').textContent = 'Sending ' + kind + '…';
+    api('/admin/api/customer/' + encodeURIComponent(id) + '/command', { method: 'POST', body: JSON.stringify({ kind: kind }) })
+      .then(function (j) { $('dOut').textContent = 'Command #' + j.id + ' queued'; load(); })
+      .catch(function (e) { $('dOut').textContent = 'Failed: ' + e.message; });
+  }
+
+  $('add').addEventListener('click', function () {
+    var name = $('newName').value.trim();
+    show($('addErr'), false);
+    api('/admin/api/customer', { method: 'POST', body: JSON.stringify({ name: name }) })
+      .then(function (j) {
+        $('newName').value = '';
+        show($('newBox'), true);
+        $('newWho').textContent = j.customer.name + ' — its copy has not reported yet.';
+        $('newCode').textContent = j.code.id + '\n' + j.code.secret;
+        $('newLink').setAttribute('href', j.customer.link);
+        $('dlCode').onclick = function () {
+          var blob = new Blob([j.code.id + '\n' + j.code.secret + '\n'], { type: 'text/plain' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'install-code.txt';
+          a.click();
+        };
+        load();
+      })
+      .catch(function (e) { $('addErr').textContent = e.message; show($('addErr'), true); });
+  });
+
+  $('go').addEventListener('click', signIn);
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
+
+  if (API) $('api').value = API;
+  if (TOKEN) { show($('setup'), false); show($('main'), true); load(); }
+})();
+</script>
+</body>
+</html>
