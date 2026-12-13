@@ -116,6 +116,26 @@
     if (s < 86400) return Math.floor(s / 3600) + ' h';
     return Math.floor(s / 86400) + ' d';
   }
+  function normApi(v) {
+    v = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+    if (!v) return '';
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    return v.replace(/\/+$/, '');
+  }
+  function humanErr(e) {
+    var m = String((e && e.message) || '');
+    if (m === 'bad_password') return 'That password is not right. Try again.';
+    if (m === 'too_short') return 'That password is too short.';
+    if (m === 'bad_token') return 'That link has already been used. Ask for a fresh one.';
+    if (/expired/i.test(m)) return 'That link has expired. Ask for a fresh one.';
+    if (/Failed to fetch|NetworkError|Load failed|fetch/i.test(m)) return 'Could not reach Kader at that address. Check it and try again.';
+    if (/^HTTP 405/.test(m)) return 'That address did not answer like Kader. Copy the whole address, starting with https://.';
+    if (/^HTTP 404/.test(m)) return 'Nothing is answering at that address. Check it and try again.';
+    if (/^HTTP 5/.test(m)) return 'Kader answered with a problem on its side. Try again in a minute.';
+    if (/^HTTP 4/.test(m)) return 'Kader did not accept that. Check the address and the password, then try again.';
+    if (/already/i.test(m)) return m;
+    return 'Kader did not accept that. Check the address and the password, then try again.';
+  }
   function api(path, opts) {
     opts = opts || {};
     opts.headers = Object.assign({ 'content-type': 'application/json' }, opts.headers || {});
@@ -129,9 +149,13 @@
   }
 
   function signIn() {
-    API = $('api').value.trim().replace(/\/+$/, '');
+    API = normApi($('api').value);
+    $('api').value = API;
     var pw = $('pw').value;
-    $('setupErr').classList.add('hide');
+    show($('setupErr'), false);
+    if (!API) { $('setupErr').textContent = 'Type the address of your Kader control service first.'; return show($('setupErr'), true); }
+    if (!/\/ctl\/[0-9a-z]{8,}/i.test(API)) { $('setupErr').textContent = 'That address is missing its /ctl/ part. Copy the whole address again.'; return show($('setupErr'), true); }
+    if (!pw) { $('setupErr').textContent = 'Type your password.'; return show($('setupErr'), true); }
     api('/admin/api/login', { method: 'POST', body: JSON.stringify({ password: pw }) })
       .then(function (j) {
         TOKEN = j.token;
@@ -140,7 +164,7 @@
         show($('setup'), false); show($('main'), true);
         load();
       })
-      .catch(function (e) { $('setupErr').textContent = e.message; show($('setupErr'), true); });
+      .catch(function (e) { $('setupErr').textContent = humanErr(e); show($('setupErr'), true); });
   }
 
   function load() {
@@ -215,6 +239,13 @@
   $('go').addEventListener('click', signIn);
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
 
+  /* The address can arrive inside the link, so he never has to type it. */
+  (function () {
+    var fromLink = normApi(resetApi());
+    if (fromLink) { API = fromLink; localStorage.setItem('kader.api', API); }
+    if (API) $('api').value = API;
+  })();
+
   function resetToken() {
     var m = /(?:^#|&)reset=([A-Za-z0-9]+)/.exec(location.hash || '');
     return m ? m[1] : '';
@@ -242,7 +273,7 @@
           $('setupErr').textContent = 'Password saved. Sign in with it now.';
           show($('setupErr'), true);
         })
-        .catch(function (e) { $('resetErr').textContent = e.message; show($('resetErr'), true); });
+        .catch(function (e) { $('resetErr').textContent = humanErr(e); show($('resetErr'), true); });
     };
   }
   if (resetToken()) { showReset(); }
