@@ -286,6 +286,8 @@
 
   /* The address can arrive inside the link, so he never has to type it. */
   (function () {
+    /* A session that started before this device kept tokens should survive the next reload too. */
+    if (TOKEN && !localStorage.getItem('kader.token')) { try { localStorage.setItem('kader.token', TOKEN); } catch (e) {} }
     var fromLink = normApi(resetApi());
     if (fromLink) { API = fromLink; localStorage.setItem('kader.api', API); }
     if (API) $('api').value = API;
