@@ -43,7 +43,7 @@
 
   <div class="card hide" id="resetCard">
     <h2>Set your own password</h2>
-    <div class="sub">This link works once. Pick a password you will remember, at least 8 characters. Nobody can read it afterwards, not even us.</div>
+    <div class="sub">This link works once. Pick a password you will remember, at least 6 characters. Nobody can read it afterwards, not even us.</div>
     <input class="inp" id="np1" type="password" placeholder="New password" style="margin-top:10px">
     <input class="inp" id="np2" type="password" placeholder="Repeat the new password">
     <button class="btn" id="doReset">Save the password</button>
@@ -230,7 +230,7 @@
     $('doReset').onclick = function () {
       var a = $('np1').value, b = $('np2').value;
       show($('resetErr'), false);
-      if (a.length < 8) { $('resetErr').textContent = 'At least 8 characters.'; return show($('resetErr'), true); }
+      if (a.length < 6) { $('resetErr').textContent = 'At least 6 characters.'; return show($('resetErr'), true); }
       if (a !== b) { $('resetErr').textContent = 'The two passwords are not the same.'; return show($('resetErr'), true); }
       if (!API) API = (resetApi() || $('api').value || '').trim().replace(/\/+$/, '');
       if (!API) { $('resetErr').textContent = 'The link is incomplete. Ask for a new one.'; return show($('resetErr'), true); }
