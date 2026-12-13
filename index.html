@@ -52,7 +52,7 @@
 
   <div id="main" class="hide">
     <div class="card">
-      <h2>Customers</h2>
+      <h2>Customers <a href="#" id="signOut" class="sub" style="float:right;font-weight:400;font-size:12px;text-decoration:none">Sign out</a></h2>
       <div class="sub" id="latest"></div>
       <table><thead><tr><th>Customer</th><th>Version</th><th>Last reported</th><th>Status</th><th>Why it stopped</th><th>Pending</th></tr></thead>
       <tbody id="rows"></tbody></table>
@@ -104,7 +104,7 @@
 <script>
 (function () {
   var API = localStorage.getItem('kader.api') || '';
-  var TOKEN = sessionStorage.getItem('kader.token') || '';
+  var TOKEN = localStorage.getItem('kader.token') || sessionStorage.getItem('kader.token') || '';
   var NAMES = [];
   var $ = function (id) { return document.getElementById(id); };
   function show(el, on) { el.classList.toggle('hide', !on); }
@@ -126,6 +126,7 @@
   function humanErr(e) {
     var m = String((e && e.message) || '');
     if (m === 'bad_password') return 'That password is not right. Try again.';
+    if (m === 'unauthorized') return 'Your session has ended. Sign in again.';
     if (m === 'too_short') return 'That password is too short.';
     if (m === 'bad_name') return 'Type a company name of at least two letters.';
     if (m === 'bad_token') return 'That link has already been used. Ask for a fresh one.';
@@ -139,6 +140,12 @@
     if (/^HTTP 4/.test(m)) return 'Kader did not accept that. Check the address and the password, then try again.';
     if (/already/i.test(m)) return m;
     return 'Kader did not accept that. Check the address and the password, then try again.';
+  }
+  function signOut(reason) {
+    TOKEN = '';
+    try { localStorage.removeItem('kader.token'); sessionStorage.removeItem('kader.token'); } catch (e) {}
+    show($('main'), false); show($('resetCard'), false); show($('setup'), true);
+    if (reason) { $('setupErr').textContent = reason; show($('setupErr'), true); }
   }
   function api(path, opts) {
     opts = opts || {};
@@ -159,6 +166,7 @@
     }).then(function (j) { stop(); return j; }, function (e) {
       stop();
       if (e && e.name === 'AbortError') throw new Error('Kader did not answer in time.');
+      if (e && e.message === 'unauthorized') { signOut('Your session has ended. Sign in again.'); throw new Error('Your session has ended. Sign in again.'); }
       throw e;
     });
   }
@@ -175,7 +183,8 @@
       .then(function (j) {
         TOKEN = j.token;
         localStorage.setItem('kader.api', API);
-        sessionStorage.setItem('kader.token', TOKEN);
+        localStorage.setItem('kader.token', TOKEN);
+        sessionStorage.removeItem('kader.token');
         show($('setup'), false); show($('main'), true);
         load();
       })
@@ -271,6 +280,7 @@
       .then(function () { btn.disabled = false; btn.textContent = label; });
   });
 
+  $('signOut').addEventListener('click', function (e) { e.preventDefault(); signOut('You signed out.'); });
   $('go').addEventListener('click', signIn);
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
 
